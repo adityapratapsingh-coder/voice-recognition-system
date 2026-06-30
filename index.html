@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice Recognition System V3</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:linear-gradient(145deg,#0a0f1e,#0f172a 40%,#1a1040);color:#e2e8f0;font-family:'Outfit',sans-serif}
+.wrap{max-width:680px;margin:0 auto;padding:16px}
+h1{text-align:center;font-size:1.3rem;padding:14px 0 4px}
+h1 span{color:#60a5fa;font-weight:400}
+.sub{text-align:center;font-size:.65rem;color:#475569;text-transform:uppercase;letter-spacing:.12em;margin-bottom:14px}
+
+.mode-tabs{display:flex;gap:4px;justify-content:center;margin-bottom:14px}
+.mode-tab{padding:8px 20px;border-radius:8px;border:1px solid rgba(100,150,255,.15);background:rgba(15,23,42,.5);color:#64748b;font-size:.78rem;font-weight:600;cursor:pointer;font-family:inherit;transition:all .2s}
+.mode-tab.active{background:rgba(59,130,246,.2);color:#60a5fa;border-color:rgba(59,130,246,.4)}
+
+.info-box{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:.75rem;color:#93c5fd;line-height:1.5}
+.info-box b{color:#60a5fa}
+
+canvas{width:100%;height:90px;border-radius:12px;background:rgba(10,15,30,.5);display:block;margin-bottom:14px}
+
+.ctrl{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:16px}
+.timer{font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:600;color:#64748b;min-width:60px;text-align:center}
+.timer.on{color:#f87171}
+.wc-num{font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:700;color:#60a5fa}
+.wc-lbl{font-size:.6rem;color:#475569;text-transform:uppercase;letter-spacing:.06em;text-align:center}
+
+.rec-btn{width:72px;height:72px;border-radius:50%;border:3px solid rgba(255,255,255,.1);background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .3s;box-shadow:0 4px 20px rgba(59,130,246,.3)}
+.rec-btn:hover{transform:scale(1.06);border-color:rgba(255,255,255,.25)}
+.rec-btn.on{border-radius:18px;background:linear-gradient(135deg,#ef4444,#dc2626);border-color:rgba(239,68,68,.4);box-shadow:0 0 25px rgba(239,68,68,.35)}
+.stop-sq{width:22px;height:22px;border-radius:4px;background:#fff}
+
+.lang-row{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
+.lang-row select{padding:7px 14px;border-radius:8px;border:1px solid rgba(100,150,255,.15);background:rgba(15,23,42,.6);color:#94a3b8;font-size:.75rem;font-family:inherit;cursor:pointer;outline:none}
+.lang-row select option{background:#0f172a;color:#e2e8f0}
+
+.transcript{background:rgba(15,23,42,.5);border:1px solid rgba(100,150,255,.1);border-radius:14px;padding:18px;min-height:180px;max-height:380px;overflow-y:auto;backdrop-filter:blur(10px)}
+.transcript.has{border-color:rgba(100,150,255,.2)}
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;height:140px;color:#334155;text-align:center}
+.ph p{font-size:.82rem;margin-top:10px}
+.ph .sm{font-size:.68rem;color:#1e293b;margin-top:4px}
+.final{font-size:.93rem;line-height:1.85;color:#e2e8f0}
+.partial{color:#60a5fa;font-style:italic;opacity:.7}
+.segment{display:inline}
+.segment-new{animation:fadeIn .3s ease}
+
+.acts{display:flex;gap:8px;margin-top:12px;justify-content:center;flex-wrap:wrap}
+.act{padding:8px 16px;border-radius:9px;font-size:.74rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px;font-family:inherit;transition:all .2s;border:1px solid}
+.act:hover{filter:brightness(1.2)}
+.bc{border-color:rgba(59,130,246,.3);background:rgba(59,130,246,.1);color:#3b82f6}
+.bd{border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.1);color:#22c55e}
+.bx{border-color:rgba(100,116,139,.3);background:rgba(100,116,139,.1);color:#64748b}
+
+.status{text-align:center;font-size:.72rem;color:#475569;margin-top:8px;min-height:18px}
+.status.live{color:#22c55e}
+.status.proc{color:#f59e0b}
+.status.err{color:#ef4444}
+
+footer{text-align:center;padding:16px;font-size:.58rem;color:#1e293b;margin-top:16px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.pulse{animation:pulse 1.2s infinite}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(100,150,255,.12);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🎙️ VoiceRecog <span>Cloud</span></h1>
+<p class="sub">Real-Time Speech Recognition System &bull; V3</p>
+
+<div class="mode-tabs">
+  <button class="mode-tab active" id="mLive" onclick="setMode('live')">⚡ Live Mode</button>
+  <button class="mode-tab" id="mChunk" onclick="setMode('chunk')">🎯 Accurate Mode</button>
+</div>
+
+<div class="info-box" id="infoBox">
+  <b>⚡ Live Mode:</b> Words appear as you speak. May miss some words in fast speech. Best for demos.
+</div>
+
+<canvas id="wave"></canvas>
+
+<div class="ctrl">
+  <div>
+    <div class="timer" id="tmr">00:00</div>
+    <div class="wc-lbl">time</div>
+  </div>
+  <button class="rec-btn" id="btn" onclick="toggle()">
+    <svg id="micSvg" width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="19" x2="12" y2="23" stroke="#fff" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="23" x2="16" y2="23" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+    <div id="stopSq" class="stop-sq" style="display:none"></div>
+  </button>
+  <div>
+    <div class="wc-num" id="wc">0</div>
+    <div class="wc-lbl">words</div>
+  </div>
+</div>
+
+<div class="lang-row">
+  <select id="lang">
+    <option value="en-IN">English (India)</option>
+    <option value="en-US">English (US)</option>
+    <option value="en-GB">English (UK)</option>
+    <option value="hi-IN">Hindi (हिन्दी)</option>
+    <option value="es-ES">Spanish</option>
+    <option value="fr-FR">French</option>
+    <option value="de-DE">German</option>
+    <option value="ja-JP">Japanese</option>
+    <option value="zh-CN">Chinese</option>
+  </select>
+</div>
+
+<div class="transcript" id="tbox">
+  <div class="ph" id="ph">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+    <p>Click microphone to start</p>
+    <p class="sm">Use <b>Live Mode</b> for real-time (faster but may miss words)<br>Use <b>Accurate Mode</b> for better accuracy (5-sec segments)</p>
+  </div>
+  <div id="output" style="display:none">
+    <span class="final" id="finalTxt"></span>
+    <span class="partial" id="partialTxt"></span>
+  </div>
+</div>
+
+<div class="acts" id="acts" style="display:none">
+  <button class="act bc" onclick="copyTxt()">📋 Copy</button>
+  <button class="act bd" onclick="dlTxt()">💾 Download</button>
+  <button class="act bx" onclick="clearTxt()">🗑️ Clear</button>
+</div>
+
+<div class="status" id="sts"></div>
+
+<footer>Real-Time Voice Recognition System on Cloud &bull; B.Tech CSE 2025-26 &bull; BBD University Lucknow</footer>
+</div>
+
+<script>
+// ════════════════════════════════════════════════
+//   V3 ENGINE - Two modes for reliability
+// ════════════════════════════════════════════════
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let mode = 'live'; // 'live' or 'chunk'
+let recording = false;
+let rec = null;
+let audioCtx = null, analyser = null, stream = null;
+let tmrId = null, secs = 0;
+let finalText = '';
+let animId = null;
+let bars = new Array(48).fill(0);
+let chunkTimer = null;
+let restarts = 0;
+
+// ─── Mode Switch ──────────────────────
+function setMode(m) {
+  if (recording) return;
+  mode = m;
+  document.getElementById('mLive').classList.toggle('active', m === 'live');
+  document.getElementById('mChunk').classList.toggle('active', m === 'chunk');
+  document.getElementById('infoBox').innerHTML = m === 'live'
+    ? '<b>⚡ Live Mode:</b> Words appear instantly as you speak. May miss some words in fast speech. Best for quick demos.'
+    : '<b>🎯 Accurate Mode:</b> Records in 5-second segments and processes each one. Slower but captures almost every word. Best for accuracy.';
+}
+
+// ─── Toggle Recording ─────────────────
+async function toggle() {
+  if (!SR) { setStatus('Not supported — use Google Chrome', 'err'); return; }
+  if (recording) stop(); else await start();
+}
+
+async function start() {
+  try {
+    setStatus('Requesting microphone...', 'proc');
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(stream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 128;
+    analyser.smoothingTimeConstant = 0.75;
+    src.connect(analyser);
+
+    recording = true;
+    restarts = 0;
+    secs = 0;
+    updateTimer();
+    tmrId = setInterval(() => { secs++; updateTimer(); }, 1000);
+
+    document.getElementById('btn').classList.add('on');
+    document.getElementById('micSvg').style.display = 'none';
+    document.getElementById('stopSq').style.display = 'block';
+    document.getElementById('lang').disabled = true;
+    document.getElementById('tmr').classList.add('on');
+
+    drawWave();
+
+    if (mode === 'live') {
+      startLiveRecognition();
+    } else {
+      startChunkRecognition();
+    }
+
+  } catch (e) {
+    setStatus('Mic error: ' + e.message, 'err');
+  }
+}
+
+function stop() {
+  recording = false;
+  if (rec) { try { rec.stop(); } catch(e) {} rec = null; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
+  analyser = null;
+  clearInterval(tmrId);
+  clearTimeout(chunkTimer);
+
+  document.getElementById('btn').classList.remove('on');
+  document.getElementById('micSvg').style.display = 'block';
+  document.getElementById('stopSq').style.display = 'none';
+  document.getElementById('lang').disabled = false;
+  document.getElementById('tmr').classList.remove('on');
+  document.getElementById('partialTxt').textContent = '';
+
+  const wc = finalText.trim().split(/\s+/).filter(Boolean).length;
+  setStatus('✅ Done — ' + secs + 's recorded, ' + wc + ' words', '');
+}
+
+
+// ════════════════════════════════════════
+//  MODE 1: LIVE (real-time, may miss words)
+// ════════════════════════════════════════
+function startLiveRecognition() {
+  rec = new SR();
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.lang = document.getElementById('lang').value;
+  rec.maxAlternatives = 1;
+
+  rec.onstart = () => setStatus('🎙️ Listening... speak now', 'live');
+
+  rec.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        const txt = e.results[i][0].transcript.trim();
+        if (txt) {
+          finalText += (finalText ? ' ' : '') + txt;
+          updateDisplay();
+        }
+      } else {
+        interim += e.results[i][0].transcript;
+      }
+    }
+    document.getElementById('partialTxt').textContent = interim ? ' ' + interim + '...' : '';
+  };
+
+  rec.onerror = (e) => {
+    if (e.error === 'no-speech') {
+      setStatus('🔇 No speech — speak louder', 'proc');
+      return;
+    }
+    if (e.error === 'aborted') return;
+    if (e.error === 'not-allowed') {
+      setStatus('🚫 Mic blocked — allow in browser settings', 'err');
+      stop();
+      return;
+    }
+  };
+
+  rec.onend = () => {
+    if (recording && restarts < 100) {
+      restarts++;
+      setTimeout(() => {
+        if (recording) {
+          try { rec.start(); setStatus('🎙️ Listening...', 'live'); } catch(e) {}
+        }
+      }, 200);
+    }
+  };
+
+  rec.start();
+}
+
+
+// ════════════════════════════════════════
+//  MODE 2: CHUNK (5-sec segments, accurate)
+// ════════════════════════════════════════
+function startChunkRecognition() {
+  runChunkCycle();
+}
+
+function runChunkCycle() {
+  if (!recording) return;
+
+  rec = new SR();
+  rec.continuous = false;       // Single utterance
+  rec.interimResults = true;
+  rec.lang = document.getElementById('lang').value;
+  rec.maxAlternatives = 1;
+
+  let chunkText = '';
+
+  rec.onstart = () => setStatus('🎙️ Recording segment... (speak now)', 'live');
+
+  rec.onresult = (e) => {
+    let interim = '';
+    for (let i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        chunkText += e.results[i][0].transcript;
+      } else {
+        interim += e.results[i][0].transcript;
+      }
+    }
+    document.getElementById('partialTxt').textContent = interim ? ' ' + interim + '...' : '';
+  };
+
+  rec.onend = () => {
+    if (chunkText.trim()) {
+      finalText += (finalText ? ' ' : '') + chunkText.trim();
+      updateDisplay();
+    }
+    document.getElementById('partialTxt').textContent = '';
+
+    if (recording) {
+      setStatus('⏳ Processing... next segment starting', 'proc');
+      chunkTimer = setTimeout(() => {
+        if (recording) runChunkCycle();
+      }, 300);
+    }
+  };
+
+  rec.onerror = (e) => {
+    if (e.error === 'no-speech') {
+      // No speech in this segment, just start next one
+      if (recording) {
+        chunkTimer = setTimeout(() => {
+          if (recording) runChunkCycle();
+        }, 300);
+      }
+      return;
+    }
+    if (e.error === 'not-allowed') {
+      setStatus('🚫 Mic blocked', 'err');
+      stop();
+      return;
+    }
+  };
+
+  rec.start();
+
+  // Force stop after 6 seconds and start new segment
+  chunkTimer = setTimeout(() => {
+    if (rec && recording) {
+      try { rec.stop(); } catch(e) {}
+    }
+  }, 6000);
+}
+
+
+// ─── Display ──────────────────────────
+function updateDisplay() {
+  document.getElementById('ph').style.display = 'none';
+  document.getElementById('output').style.display = 'block';
+  document.getElementById('tbox').classList.add('has');
+  document.getElementById('finalTxt').textContent = finalText;
+  document.getElementById('acts').style.display = 'flex';
+  document.getElementById('wc').textContent = finalText.trim().split(/\s+/).filter(Boolean).length;
+  const box = document.getElementById('tbox');
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateTimer() {
+  const m = String(Math.floor(secs / 60)).padStart(2, '0');
+  const s = String(secs % 60).padStart(2, '0');
+  document.getElementById('tmr').textContent = m + ':' + s;
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('sts');
+  el.textContent = msg;
+  el.className = 'status' + (type ? ' ' + type : '');
+}
+
+// ─── Waveform ─────────────────────────
+function drawWave() {
+  const c = document.getElementById('wave');
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  c.width = c.offsetWidth * dpr;
+  c.height = c.offsetHeight * dpr;
+  ctx.scale(dpr, dpr);
+  const W = c.offsetWidth, H = c.offsetHeight;
+  const bl = analyser ? analyser.frequencyBinCount : 48;
+  const data = new Uint8Array(bl);
+
+  function draw() {
+    animId = requestAnimationFrame(draw);
+    ctx.clearRect(0, 0, W, H);
+    if (analyser && recording) analyser.getByteFrequencyData(data);
+    const bc = 48, bw = W / bc - 2, cy = H / 2;
+    for (let i = 0; i < bc; i++) {
+      const di = Math.floor((i / bc) * bl);
+      const tgt = (recording && analyser) ? data[di] / 255 : 0;
+      bars[i] += (tgt - bars[i]) * 0.18;
+      const bh = Math.max(1.5, bars[i] * cy * .85);
+      const x = i * (bw + 2) + 1, t = bars[i];
+      ctx.fillStyle = `rgba(${30+t*200},${120+t*60},${220-t*80},${.5+t*.5})`;
+      ctx.beginPath();
+      ctx.roundRect(x, cy - bh, bw, bh * 2, 2);
+      ctx.fill();
+    }
+    if (!recording) {
+      let any = false;
+      for (let i = 0; i < bars.length; i++) {
+        if (bars[i] > .005) { bars[i] *= .88; any = true; } else bars[i] = 0;
+      }
+      if (!any) cancelAnimationFrame(animId);
+    }
+  }
+  draw();
+}
+
+// ─── Actions ──────────────────────────
+function copyTxt() {
+  if (!finalText) return;
+  navigator.clipboard.writeText(finalText).then(() => setStatus('📋 Copied!', 'live'));
+}
+function dlTxt() {
+  if (!finalText) return;
+  const b = new Blob([finalText], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = 'transcription_' + new Date().toISOString().slice(0,10) + '.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  setStatus('💾 Downloaded!', 'live');
+}
+function clearTxt() {
+  finalText = '';
+  document.getElementById('finalTxt').textContent = '';
+  document.getElementById('partialTxt').textContent = '';
+  document.getElementById('wc').textContent = '0';
+  document.getElementById('ph').style.display = 'flex';
+  document.getElementById('output').style.display = 'none';
+  document.getElementById('tbox').classList.remove('has');
+  document.getElementById('acts').style.display = 'none';
+  setStatus('', '');
+}
+
+// Init waveform
+window.addEventListener('load', () => {
+  const c = document.getElementById('wave');
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  c.width = c.offsetWidth * dpr;
+  c.height = c.offsetHeight * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.strokeStyle = 'rgba(100,150,220,.08)';
+  ctx.beginPath();
+  ctx.moveTo(0, c.offsetHeight / 2);
+  ctx.lineTo(c.offsetWidth, c.offsetHeight / 2);
+  ctx.stroke();
+
+  if (!SR) {
+    setStatus('⚠️ Not supported — please use Google Chrome', 'err');
+    document.getElementById('btn').style.opacity = '.3';
+    document.getElementById('btn').style.pointerEvents = 'none';
+  }
+});
+</script>
+</body>
+</html>
